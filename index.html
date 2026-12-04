@@ -99,8 +99,8 @@ input{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line)
       <line class="k" x1="10" y1="190" x2="310" y2="190"/>
       <g id="sOut">
         <path class="k" d="M18 30h284M18 30v8M302 30v8"/>
-        <g id="sun"><circle class="o" cx="268" cy="64" r="13"/><path class="k" d="M268 44v-5M268 89v-5M248 64h-5M293 64h-5"/></g>
-        <path id="cloud" class="p" d="M238 76q-12 0-12-10t12-9q4-10 15-9 10 1 12 9 11-1 11 9t-11 10z"/>
+        <g id="sun"><circle class="o" cx="292" cy="13" r="8"/><path class="k" d="M292 0v1M278 13h1M305 13h1M282 3l1 1M302 3l-1 1"/></g>
+        <path id="cloud" class="p" d="M264 24q-10 0-10-8t10-8q3-8 13-7 8 1 10 7 9-1 9 8t-9 8z"/>
         <path class="k" d="M30 190V112M290 190V112M24 112h272"/>
         <path class="k" d="M30 60Q160 84 290 60"/>
         <g transform="translate(92,69)"><g class="sway"><path class="o" d="M-22 0L-8-2Q0 6 8-2L22 0 30 14 20 19 16 12V46H-16V12L-20 19-30 14Z"/></g></g>
@@ -128,19 +128,20 @@ input{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line)
 .hc.s-good{border-color:var(--out);background:var(--outs)}
 .hc-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .hc-t{font-weight:600;font-size:15px;white-space:nowrap}
-.hc-d{font-size:12px;color:var(--mute);font-weight:500;margin-left:4px}
+.hc-d{font-size:12px;color:var(--mute);font-weight:500;line-height:1.2}
+.hc-s{color:var(--ink);font-weight:600}
 .st{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
 .dot{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--out);flex:none}
 .s-good .dot{background:var(--out)}
 .s-mid .dot{background:linear-gradient(90deg,var(--out) 50%,transparent 50%)}
 .s-poor .dot{border-color:var(--mute)}
 .s-rain .dot{border-color:var(--mute);background:repeating-linear-gradient(135deg,var(--mute) 0 2px,transparent 2px 4px)}
-.hc-temp{font-size:26px;font-weight:600;line-height:1.2;margin-top:6px;font-variant-numeric:tabular-nums}
+.hc-temp{font-size:26px;font-weight:600;line-height:1.2;margin-top:2px;font-variant-numeric:tabular-nums}
 .hc-meta,.hc-rain{font-size:13px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .hc .meter{margin-top:10px}
 .hc.s-rain .meter b{background:repeating-linear-gradient(135deg,var(--mute) 0 3px,transparent 3px 6px)}
 .hc.s-poor .meter b{background:var(--mute)}
-.hc-p{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px;font-variant-numeric:tabular-nums}
+.hc-p{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:6px;font-variant-numeric:tabular-nums}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:13px;color:var(--mute)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend .tk{display:inline-block;width:2px;height:12px;background:var(--ink)}
@@ -148,7 +149,7 @@ input{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line)
 <section class="band" style="padding-top:0" id="hoursBand">
   <div class="sheet">
     <h2 id="hoursH">Next 7 drying hours on the balcony</h2>
-    <p class="lede" id="hoursL">Daylight hours only. Each bar is that hour's drying power against your line.</p>
+    <p class="lede" id="hoursL">Daylight hours only. Each bar is that hour's drying power, and the tick is your line.</p>
     <div class="hours" id="hours"></div>
     <div class="legend">
       <span class="s-good"><i class="dot"></i>Good: at or above your line</span>
@@ -259,7 +260,7 @@ details[open]>.linkbtn::after{transform:rotate(225deg);margin-top:4px}
 summary::-webkit-details-marker{display:none}summary{list-style:none}
 .lv{display:flex;align-items:baseline;gap:10px;margin:6px 0 4px}
 .lv b{font-size:42px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
-.dots{position:relative;height:96px;margin:22px 6px 4px}
+.dots{position:relative;height:96px;margin:40px 6px 4px}
 .dots .ax{position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
 .dots .d{position:absolute;width:14px;height:14px;margin-left:-7px;border-radius:50%}
 .dots .d.dry{background:var(--out);border:1.5px solid var(--out);top:calc(50% - 22px)}
@@ -438,10 +439,11 @@ function next7(){
   else h='Too damp for the balcony in the next 7 drying hours';
   $('hoursH').textContent=h;
   box.innerHTML=list.map((o,i)=>{const s=status(o),isNow=o.t<=now&&now<o.t+3600,tm=isNow?'Now':hh(o.t),newDay=o.d===1&&(i===0||list[i-1].d===0);
-    return '<div class="hc s-'+s+'"><div class="hc-top"><span class="hc-t">'+tm+(newDay?'<span class="hc-d">tomorrow</span>':'')+'</span><span class="st"><i class="dot"></i>'+SW[s]+'</span></div>'
+    return '<div class="hc s-'+s+'"><div class="hc-top"><span class="hc-t">'+tm+'</span><i class="dot" aria-hidden="true"></i></div>'
+    +'<div class="hc-d">'+(newDay?'Tomorrow':'&nbsp;')+'</div>'
     +'<div class="hc-temp">'+r0(o.T)+'°C</div><div class="hc-meta">'+r0(o.RH)+'% RH · '+r0(o.w)+' km/h</div><div class="hc-rain">Rain '+r0(o.pp)+'%</div>'
     +'<div class="meter" title="Drying power '+f1(o.p)+', your line '+f1(THR)+'"><b style="width:'+Math.max(3,o.p/mx*100).toFixed(1)+'%"></b><u style="left:'+(THR/mx*100).toFixed(1)+'%"></u></div>'
-    +'<div class="hc-p"><span>Power</span><span>'+f1(o.p)+'</span></div></div>'}).join('');
+    +'<div class="hc-p"><span class="hc-s">'+SW[s]+'</span><span>'+f1(o.p)+'</span></div></div>'}).join('');
   $('hoursSrc').textContent='Open-Meteo forecast for '+S.loc.name+', pulled '+hm(wx.at)+'. Daylight hours only; bars share one scale.';
 }
 
@@ -450,7 +452,7 @@ function physics(a){
   const tOut=live&&!S.manual&&wx.c?wx.c.temperature_2m:(c?c.t:8);
   const iT=S.inT,iRH=S.inRH,tgt=Math.min(S.dh,iRH);
   const oD=c?def(c.t,c.rh):0,iD=def(iT,iRH),dD=def(iT,tgt);
-  const oP=c?pow(c.t,c.rh,c.w,c.sw):0,iP=iD*IN_AIR,dP=dD*DH_AIR;
+  const oP=a.span||S.manual||!live?a.p:(c?pow(c.t,c.rh,c.w,c.sw):0),iP=iD*IN_AIR,dP=dD*DH_AIR;
   const mx=Math.max(THR*1.8,oP,iP,dP)*1.05;
   const glass=iT-0.36*(iT-tOut);
   const risk=rh=>{const m=glass-dew(iT,rh);return rh>=70||m<1?'High':rh>=60||m<3?'Moderate':'Low'};
@@ -467,7 +469,7 @@ function physics(a){
     kv('Temp / humidity',f1(c.t)+'°C / '+r0(c.rh)+'%'),
     kv('Vapour pressure deficit',f1(vpd(c.t,c.rh))+' hPa'),
     kv('Dew point margin',f1(c.t-c.dp)+' °C'),
-    kv('Airflow and sun boost',boost(c.w,c.sw).toFixed(2)+'× ('+r0(c.w)+' km/h)')],oP,true):'<div class="pc"><p class="mute">No outdoor data yet.</p></div>';
+    kv('Airflow and sun boost',(oD>0?oP/oD:boost(c.w,c.sw)).toFixed(2)+'× ('+r0(c.w)+' km/h)')],oP,true):'<div class="pc"><p class="mute">No outdoor data yet.</p></div>';
   const ins=card('in','inside','Inside (current)','Your reading',speed(iP),'i',iD,'Passive drying, still air',[
     kv('Temp / humidity',f1(iT)+'°C / '+r0(iRH)+'%'),
     kv('Vapour pressure deficit',f1(vpd(iT,iRH))+' hPa'),
