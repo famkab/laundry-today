@@ -252,7 +252,7 @@ details p{margin:0 0 10px;max-width:70ch}
         <div class="step"><button data-s="inT" data-v="-0.5" aria-label="Lower">−</button><input id="inT" type="number" inputmode="decimal" step="0.5"><button data-s="inT" data-v="0.5" aria-label="Raise">+</button></div></div>
       <div class="field"><label for="inRH">Indoor humidity (%)</label>
         <div class="step"><button data-s="inRH" data-v="-1" aria-label="Lower">−</button><input id="inRH" type="number" inputmode="numeric" step="1"><button data-s="inRH" data-v="1" aria-label="Raise">+</button></div></div>
-      <div class="spot"><span class="k">Dehumidifier holds the room at</span><b id="dhV">–</b><span class="n" id="dhN"></span></div>
+      <div class="spot"><span class="k">Meaco DryArete One holds the room at</span><b id="dhV">–</b><span class="n" id="dhN"></span></div>
       <div class="spot"><span class="k">Drying spot</span><b>Sheltered balcony</b><span class="n">Wind counted at about a third of the forecast</span></div>
     </div>
     <div class="sheet">
@@ -324,7 +324,8 @@ summary::-webkit-details-marker{display:none}summary{list-style:none}
         <p>Wet clothes dry when the air around them can still take water. The page works out how many grams of water a cubic metre of air could still hold before it is saturated (the moisture room). At 5°C and 82% that is about 1.2 g/m³; at 7°C and 93% it is about 0.5 g/m³.</p>
         <p>Wind multiplies drying because it keeps replacing the damp air next to the fabric (the Penman wind factor, 1 + 0.54 × wind at 2 m in m/s). On a sheltered balcony the wind is counted at about a third. Sun adds a modest boost. Rain, or a chance of 50% or more, breaks the dry stretch.</p>
         <p>The day and night plan puts the washing on the balcony for the best dry stretch of three or more daylight hours, and inside for every other hour, including overnight. After dark the air near the ground cools towards its dew point, so outdoor drying stalls and the washing can pick up damp.</p>
-        <p>The dehumidifier figure is worked out for you. A home compressor dehumidifier can hold a 20°C room at about 40%, and manages about 1.5 points less for every degree colder, up to 65% in a cold room. It never goes above the humidity you entered.</p>
+        <p>The dehumidifier figure is worked out for you. A home compressor dehumidifier can hold a 20°C room at about 40%, and manages about 1.5 points less for every degree colder, up to 65% in a cold room. It never goes above the humidity you entered. Your Meaco DryArete One is a compressor model with a 40–70% setting and runs from 5°C, so below 5°C the page counts it as off.</p>
+        <p>Running cost uses Meaco’s power figures for the DryArete One (129 W at 10°C, 151 W at 20°C) and the Ofgem price cap for electricity paid by Direct Debit: 26.32p per kWh to 31 December 2026, then 32.69p from 1 January 2027. A fixed tariff will differ.</p>
         <p>Your line starts from published guidance: washing dries well when humidity is under about 70%. The page turns that into a drying power using 10°C and a 15 km/h breeze counted the way it is on your balcony. Each logged day then moves the line towards the point that best separates your dry days from your damp ones. Your days count for more the longer they run, and fully once they cover two years, so every season is in them before the line is all yours.</p>
       </details>
     </div>
@@ -358,7 +359,15 @@ const pow=(T,RH,k,sw)=>def(T,RH)*boost(k,sw);
 const IN_AIR=1.08,DH_AIR=1.2;
 // A home compressor dehumidifier holds a warm room near 40% but works less well as the room cools:
 // about 40% at 20°C, rising by roughly 1.5 points per degree colder, never above the room's own reading.
-const dhAuto=(T,RH)=>Math.min(Math.round(RH),Math.min(65,Math.max(40,Math.round(40+(20-T)*1.5))));
+const DH={name:'Meaco DryArete One',minT:5,w10:129,w20:151,wMax:199}; // Meaco spec: runs 5–35°C, 129 W at 10°C, 151 W at 20°C
+const dhOn=T=>T>=DH.minT;
+const dhAuto=(T,RH)=>!dhOn(T)?Math.round(RH):Math.min(Math.round(RH),Math.min(65,Math.max(40,Math.round(40+(20-T)*1.5))));
+const dhWatts=T=>clamp(DH.w10+(T-10)*(DH.w20-DH.w10)/10,DH.w10,DH.wMax);
+// Ofgem price cap, average electricity unit rate by Direct Debit
+function elecRate(){const d=todayKey();return d<'2027-01-01'?{p:26.32,to:'31 Dec 2026'}:d<'2027-04-01'?{p:32.69,to:'31 Mar 2027'}:{p:32.69,to:null}}
+const dhCost=(T,h)=>dhWatts(T)/1000*elecRate().p*h;
+const pence=x=>x<99.5?Math.max(1,Math.round(x))+'p':'£'+(x/100).toFixed(2);
+const RUN=8; // hours shown for a typical drying run
 const f1=x=>(Math.round(x*10)/10).toFixed(1);
 const r0=x=>String(Math.round(x));
 const hh=t=>{const d=new Date((t+(wx?wx.off:0))*1000);return String(d.getUTCHours()).padStart(2,'0')+':00'};
@@ -508,7 +517,7 @@ function dayNight(){
   $('hoursH').textContent=outs.length
     ?'Balcony '+outs.map(s=>dayWord(s.d)+hh(s.from)+'–'+hh(s.to)+(s.pl==='mid'?' (marginal)':'')).join(' and ')+', inside the rest of the day and night'
     :'Inside for the next 24 hours, day and night';
-  const what=s=>s.pl==='out'?'On the balcony':s.pl==='mid'?'On the balcony, then finish inside':'Inside, dehumidifier on'+(s.night?' · overnight':'');
+  const what=s=>s.pl==='out'?'On the balcony':s.pl==='mid'?'On the balcony, then finish inside':(dhOn(S.inT)?'Inside, dehumidifier on (about '+pence(dhCost(S.inT,1))+' an hour)':'Inside (room too cold for the dehumidifier)')+(s.night?' · overnight':'');
   const sw=s=>s.pl==='out'?'p-out':s.pl==='mid'?'p-mid':s.night?'p-nt':'p-in';
   $('plan').innerHTML='<div class="pbar" role="img" aria-label="Where the washing is over the next 24 hours">'
     +list.map(o=>'<i class="'+(o.pl==='out'?'p-out':o.pl==='mid'?'p-mid':o.night?'p-nt':'p-in')+'" title="'+hh(o.t)+'"></i>').join('')+'</div>'
@@ -554,14 +563,16 @@ function physics(a){
     kv('Vapour pressure deficit',f1(vpd(iT,iRH))+' hPa'),
     kv('Indoor dew point',f1(dew(iT,iRH))+' °C'),
     kv('Window condensation',risk(iRH)+'<em>glass about '+r0(glass)+'°C</em>')],iP,false);
-  const dh=card('dh','inside','Inside + dehumidifier','Room held at '+r0(tgt)+'%',speed(dP),'i',dD,'Active moisture extraction at '+r0(tgt)+'% RH',[
+  const on=dhOn(iT),cH=dhCost(iT,1);
+  const dh=card('dh','inside','Inside + dehumidifier',DH.name+' · '+(on?'room held at '+r0(tgt)+'%':'room below 5°C, so it can’t run'),on?speed(dP):'Off','i',dD,on?'Active moisture extraction at '+r0(tgt)+'% RH':'Same as passive drying until the room warms to 5°C',[
+    kv('Running cost',on?pence(cH)+' an hour<em>about '+pence(cH*RUN)+' for '+RUN+' hours</em>':'—'),
     kv('Target climate',f1(iT)+'°C / '+r0(tgt)+'%'),
     kv('Vapour pressure deficit',f1(vpd(iT,tgt))+' hPa'),
     kv('Extra room vs passive','+'+f1(dD-iD)+' g/m³'),
     kv('Window condensation',risk(tgt)+'<em>dew point '+f1(dew(iT,tgt))+'°C</em>')],dP,false);
   $('phys').innerHTML=out+ins+dh;
   $('physL').textContent=c?'Outside air can take '+f1(oD)+' g/m³, your room '+f1(iD)+', and the room with the dehumidifier '+f1(dD)+'. The balcony is free, so it wins whenever its drying power reaches your line.':'';
-  $('physSrc').textContent='Outside: '+(live&&!S.manual?'Open-Meteo forecast, pulled '+hm(wx.at):'the numbers you entered')+'. Inside: your readings. Glass temperature is an estimate for double glazing. Moisture room uses the Magnus saturation vapour pressure; drying power = moisture room × airflow and sun boost.';
+  $('physSrc').textContent='Outside: '+(live&&!S.manual?'Open-Meteo forecast, pulled '+hm(wx.at):'the numbers you entered')+'. Inside: your readings. Glass temperature is an estimate for double glazing. Running cost: '+DH.name+' at about '+r0(dhWatts(iT))+' W in a '+f1(iT).replace('.0','')+'°C room (Meaco’s figures), at the Ofgem price cap of '+elecRate().p+'p per kWh'+(elecRate().to?' (until '+elecRate().to+')':'')+'; a fixed tariff will differ. Moisture room uses the Magnus saturation vapour pressure; drying power = moisture room × airflow and sun boost.';
 }
 
 function liveView(){
@@ -595,8 +606,11 @@ function liveView(){
 function form(){
   const set=(id,v)=>{const e=$(id);if(document.activeElement!==e)e.value=v};
   set('inT',S.inT);set('inRH',S.inRH);set('mT',S.man.t);
-  const tg=dhAuto(S.inT,S.inRH);$('dhV').textContent='about '+tg+'%';
-  $('dhN').textContent=tg>=Math.round(S.inRH)?'Your room is already at '+Math.round(S.inRH)+'%, so the dehumidifier has little to take out.':'Worked out from your '+f1(S.inT).replace('.0','')+'°C room: dehumidifiers slow down as a room gets colder.';set('mRH',S.man.rh);set('mW',S.man.w);
+  const tg=dhAuto(S.inT,S.inRH),tc=f1(S.inT).replace('.0','');
+  $('dhV').textContent=dhOn(S.inT)?'about '+tg+'%':'off';
+  $('dhN').textContent=!dhOn(S.inT)?'Your '+tc+'°C room is below 5°C, the coldest the '+DH.name+' runs in.'
+    :(tg>=Math.round(S.inRH)?'Your room is already at '+Math.round(S.inRH)+'%, so the dehumidifier has little to take out.':'Worked out from your '+tc+'°C room: dehumidifiers slow down as a room gets colder.')
+    +' Costs about '+pence(dhCost(S.inT,1))+' an hour, '+pence(dhCost(S.inT,RUN))+' for '+RUN+' hours.';set('mRH',S.man.rh);set('mW',S.man.w);
   $('mRain').checked=!!S.man.rain;$('manual').checked=!!S.manual;
   $('manBox').style.display=S.manual||!live?'':'none';
   $('manual').disabled=!live;
