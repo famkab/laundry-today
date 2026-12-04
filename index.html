@@ -137,7 +137,7 @@ input,select{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(
   <div class="sheet">
     <h2 id="cmpH">How fast each option dries</h2>
     <div class="cmp" id="cmp"></div>
-    <p class="note">Drying power = how much water the air can still take (g/m³) × a boost for wind and sun. The black tick is your “good enough outside” line. Inside is usually faster; outside wins because it costs nothing.</p>
+    <p class="note">Drying power = how much water the air can still take (g/m³) × a boost for wind and sun. The tick is your “good enough outside” line. Inside is usually faster; outside wins because it costs nothing.</p>
   </div>
 </section>
 
@@ -184,6 +184,19 @@ input,select{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(
 .presets button{font-size:14px;min-height:38px}
 .switch{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:15px}
 .switch input{min-height:22px;width:22px;height:22px;accent-color:var(--in)}
+.sel{position:relative;display:block}
+.sel select{appearance:none;-webkit-appearance:none;width:100%;padding-right:48px;cursor:pointer}
+.sel::after{content:"";position:absolute;right:20px;top:50%;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.wx{width:100%;border-collapse:collapse;font-size:15px;margin-bottom:6px}
+.wx th,.wx td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+.wx th{font-weight:500;color:var(--mute);font-size:14px}
+.wx .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wx tr.key td{font-weight:600}
+.wx tr.dim td{color:var(--mute)}
+.wx tr.wet td:first-child::after{content:" · rain";color:var(--mute);font-weight:400}
+.hourly{font-size:14px}
+.hourly th,.hourly td{padding:6px 4px}
+.src{font-size:13px;color:var(--mute);margin:6px 0 4px}
 </style>
 <section class="band" style="padding-top:0">
   <div class="grid2">
@@ -196,10 +209,11 @@ input,select{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(
       <div class="field"><label for="dh">Dehumidifier brings the room down to (%)</label>
         <div class="step"><button data-s="dh" data-v="-5" aria-label="Lower">−</button><input id="dh" type="number" inputmode="numeric" step="5"><button data-s="dh" data-v="5" aria-label="Raise">+</button></div></div>
       <div class="field"><label for="expo">Where the line hangs</label>
-        <select id="expo"><option value="1">Open garden, catches the wind</option><option value="0.6">Some shelter</option><option value="0.35">Sheltered yard or balcony</option></select></div>
+        <span class="sel"><select id="expo"><option value="1">Open garden, catches the wind</option><option value="0.6">Some shelter</option><option value="0.35">Sheltered yard or balcony</option></select></span></div>
     </div>
     <div class="sheet">
       <h2>Outside weather</h2>
+      <div id="liveBox"></div>
       <label class="switch"><input type="checkbox" id="manual"> Enter it myself</label>
       <p class="mute small" id="manNote" style="margin:0 0 12px"></p>
       <div id="manBox">
@@ -281,7 +295,7 @@ async function getJSON(u){const ac=new AbortController();const tm=setTimeout(()=
 
 async function load(){
   $('kicker').textContent='Checking the weather…';
-  const u='https://api.open-meteo.com/v1/forecast?latitude='+S.loc.lat+'&longitude='+S.loc.lon+'&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m,shortwave_radiation&daily=sunrise,sunset&current=temperature_2m,relative_humidity_2m,wind_speed_10m&timezone=auto&timeformat=unixtime&forecast_days=2&wind_speed_unit=kmh';
+  const u='https://api.open-meteo.com/v1/forecast?latitude='+S.loc.lat+'&longitude='+S.loc.lon+'&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,precipitation,wind_speed_10m,cloud_cover,shortwave_radiation&daily=sunrise,sunset&current=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,wind_speed_10m,cloud_cover&timezone=auto&timeformat=unixtime&forecast_days=2&wind_speed_unit=kmh';
   try{const j=await getJSON(u);wx={h:j.hourly,d:j.daily,c:j.current,off:j.utc_offset_seconds||0,at:new Date()};live=true}
   catch(e){wx=null;live=false}
   if(live&&dayAuto){const f=hours(0).filter(o=>!o.past);day=f.length<3?1:0}
@@ -293,7 +307,7 @@ function hours(d){
   const h=wx.h,sr=wx.d.sunrise[d],ss=wx.d.sunset[d],now=Date.now()/1000,out=[];
   h.time.forEach((t,i)=>{
     if(t<sr-1800||t>ss-1800)return;
-    const o={t,T:h.temperature_2m[i],RH:h.relative_humidity_2m[i],w:h.wind_speed_10m[i],sw:h.shortwave_radiation[i],pp:h.precipitation_probability?(h.precipitation_probability[i]??0):0,pr:h.precipitation[i]??0};
+    const o={t,T:h.temperature_2m[i],RH:h.relative_humidity_2m[i],dp:h.dew_point_2m?h.dew_point_2m[i]:null,cc:h.cloud_cover?h.cloud_cover[i]:null,w:h.wind_speed_10m[i],sw:h.shortwave_radiation[i],pp:h.precipitation_probability?(h.precipitation_probability[i]??0):0,pr:h.precipitation[i]??0};
     o.p=pow(o.T,o.RH,o.w,o.sw);o.wet=o.pr>=0.1||o.pp>=50;o.past=d===0&&t+3600<=now;out.push(o)});
   return out;
 }
@@ -346,7 +360,7 @@ function render(){
   const mx=Math.max(S.thr*1.3,...rows.map(r=>r[1]))*1.08;
   $('cmp').innerHTML=rows.map(r=>'<div class="row"><span>'+r[0]+'</span><div class="track"><div class="fill" style="width:'+(r[1]/mx*100).toFixed(1)+'%;background:'+r[2]+'"></div>'+(r[3]?'<div class="tick" style="left:calc('+(S.thr/mx*100).toFixed(1)+'% - 1px)"></div>':'')+'</div><span class="val">'+f1(r[1])+'</span></div>').join('');
   $('cmpH').textContent=day===1&&live&&!S.manual?'How fast each option dries tomorrow':'How fast each option dries';
-  strip(a);
+  strip(a);liveView();
   form();logView();
 }
 
@@ -363,6 +377,37 @@ function strip(a){
     +'<div class="thr" style="bottom:calc(26px + '+(S.thr/mx*118).toFixed(1)+'px)"></div>';
 }
 
+function liveView(){
+  const box=$('liveBox');
+  if(!live||S.manual){box.innerHTML='';return}
+  const c=wx.c||{},now=Date.now()/1000,h=wx.h;
+  const ci=h.time.findIndex(t=>t<=now&&now<t+3600);
+  const hrs=hours(day),b=best(hrs),fut=hrs.filter(o=>!o.past);
+  const set=b&&b.set.length>=3?b.set:fut;
+  const head=set.length?((day===1?'Tomorrow ':'')+(b&&b.set.length>=3?hh(set[0].t)+'–'+hh(set[set.length-1].t+3600):'daylight avg')):'—';
+  const m=k=>set.length?avg(set,k):null;
+  const nT=c.temperature_2m,nRH=c.relative_humidity_2m,nDp=c.dew_point_2m,nW=c.wind_speed_10m;
+  const wT=m('T'),wRH=m('RH'),wDp=set.length&&set[0].dp!=null?m('dp'):null,wW=m('w');
+  const fmt=(v,d)=>v==null||!isFinite(v)?'—':(d?f1(v):String(Math.round(v)));
+  const rows=[
+    ['Temperature (°C)',fmt(nT,1),fmt(wT,1)],
+    ['Humidity (%)',fmt(nRH),fmt(wRH)],
+    ['Dew point (°C)',fmt(nDp,1),fmt(wDp,1)],
+    ['Gap to dew point (°C)',fmt(nT-nDp,1),wDp==null?'—':fmt(wT-wDp,1)],
+    ['Air can still take (g/m³)',fmt(def(nT,nRH),1),set.length?fmt(avg(set.map(o=>({v:def(o.T,o.RH)})),'v'),1):'—'],
+    ['Wind (km/h)',fmt(nW),fmt(wW)],
+    ['Rain chance (%)',ci>=0&&h.precipitation_probability?fmt(h.precipitation_probability[ci]):'—',set.length?fmt(Math.max(...set.map(o=>o.pp))):'—'],
+    ['Cloud (%)',fmt(c.cloud_cover),set.length&&set[0].cc!=null?fmt(m('cc')):'—'],
+    ['Drying power',fmt(pow(nT,nRH,nW,ci>=0?h.shortwave_radiation[ci]:0),1),set.length?fmt(m('p'),1):'—',1]];
+  const bs=new Set(b&&b.set.length>=3?b.set.map(o=>o.t):[]);
+  box.innerHTML='<table class="wx"><thead><tr><th>Pulled from the forecast</th><th class="n">Now</th><th class="n">'+esc(head)+'</th></tr></thead><tbody>'
+    +rows.map(r=>'<tr'+(r[3]?' class="key"':'')+'><td>'+r[0]+'</td><td class="n">'+r[1]+'</td><td class="n">'+r[2]+'</td></tr>').join('')+'</tbody></table>'
+    +'<p class="src">Open-Meteo forecast for '+esc(S.loc.name)+' · pulled '+String(wx.at.getHours()).padStart(2,'0')+':'+String(wx.at.getMinutes()).padStart(2,'0')+'. Rain chance in the right column is the highest hour.</p>'
+    +'<details><summary>Hour by hour</summary><div class="scroll"><table class="wx hourly"><thead><tr><th>Time</th><th class="n">°C</th><th class="n">%</th><th class="n">Dew pt</th><th class="n">Wind</th><th class="n">Rain %</th><th class="n">Power</th></tr></thead><tbody>'
+    +hrs.map(o=>'<tr class="'+[o.past?'dim':'',bs.has(o.t)?'key':'',o.wet?'wet':''].join(' ')+'"><td>'+hh(o.t)+'</td><td class="n">'+fmt(o.T,1)+'</td><td class="n">'+fmt(o.RH)+'</td><td class="n">'+fmt(o.dp,1)+'</td><td class="n">'+fmt(o.w)+'</td><td class="n">'+fmt(o.pp)+'</td><td class="n">'+fmt(o.p,1)+'</td></tr>').join('')
+    +'</tbody></table></div><p class="src">Bold rows are the best dry stretch. Faded rows have passed.</p></details>';
+}
+
 function form(){
   const set=(id,v)=>{const e=$(id);if(document.activeElement!==e)e.value=v};
   set('inT',S.inT);set('inRH',S.inRH);set('dh',S.dh);set('mT',S.man.t);set('mRH',S.man.rh);set('mW',S.man.w);
@@ -370,7 +415,7 @@ function form(){
   $('thr').value=S.thr;$('thrV').textContent=f1(S.thr);
   $('manBox').style.display=S.manual||!live?'':'none';
   $('manual').disabled=!live;
-  $('manNote').textContent=live?(S.manual?'Using your numbers instead of the forecast.':'Live forecast for '+S.loc.name+'. Tick the box to try your own numbers.'):'The live forecast is not reachable here, so enter the numbers or use a preset.';
+  $('manNote').textContent=live?(S.manual?'Using your numbers instead of the forecast.':'Tick the box to try your own numbers instead.'):'The live forecast is not reachable here, so enter the numbers or use a preset.';
   $('where').textContent=S.loc.name;
 }
 
