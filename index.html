@@ -17,7 +17,7 @@
    PICTURE: line drawing that switches between washing line and airer + dehumidifier
    COLOUR and TYPE: warm grey paper, charcoal ink, muted ochre (outside / good), muted slate (inside), grey hatch (rain); Figtree
    LAYOUT: verdict, next 7 hours, physics breakdown, inputs, diary and the automatic line */
-:root{color-scheme:light dark;--bg:light-dark(#f2f1ed,#1b1b1a);--paper:light-dark(#fbfaf7,#242422);--ink:light-dark(#1e1e1c,#e9e7e1);--mute:light-dark(#6b6964,#a3a099);--line:light-dark(#d8d5ce,#3b3a37);--out:light-dark(#b08a3e,#c9a35a);--outs:light-dark(#f3ecdc,#332c1f);--in:light-dark(#5f7387,#8ea3b7);--ins:light-dark(#e3e8ec,#283039)}
+:root{color-scheme:light dark;--bg:light-dark(#f2f1ed,#1b1b1a);--paper:light-dark(#fbfaf7,#242422);--ink:light-dark(#1e1e1c,#e9e7e1);--mute:light-dark(#6b6964,#a3a099);--line:light-dark(#d8d5ce,#3b3a37);--out:light-dark(#b08a3e,#c9a35a);--outs:light-dark(#f3ecdc,#332c1f);--in:light-dark(#5f7387,#8ea3b7);--ins:light-dark(#e3e8ec,#283039);--outx:light-dark(#85662a,#c9a35a);--ctl:light-dark(#8a867e,#76736c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
@@ -28,10 +28,10 @@ h2{font-size:20px;line-height:1.25}
 .mute{color:var(--mute)}.small{font-size:14px}.src{font-size:13px;color:var(--mute);margin:10px 0 0}
 .lede{margin:4px 0 16px;color:var(--mute);font-size:15px}
 button,input,select{font:inherit;color:inherit}
-button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--paper);cursor:pointer}
+button{min-height:44px;padding:0 16px;border:1px solid var(--ctl);border-radius:10px;background:var(--paper);cursor:pointer}
 button:hover{border-color:var(--mute)}
 :focus-visible{outline:2px solid var(--in);outline-offset:2px}
-input{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+input{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--ctl);border-radius:10px;background:var(--bg)}
 .meter{position:relative;height:8px;background:var(--bg);border:1px solid var(--line);border-radius:5px}
 .meter b{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--out);transition:width .5s}
 .meter u{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}
@@ -69,8 +69,10 @@ input{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line)
 .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:center}
 .kicker{font-size:14px;color:var(--mute);margin:0 0 6px}
 .verdict{font-size:clamp(34px,6vw,52px);line-height:1.05;font-weight:700;margin:0 0 12px}
-.verdict.out,.verdict.mid{color:var(--out)}.verdict.in{color:var(--in)}
+.verdict.out,.verdict.mid{color:var(--outx)}.verdict.in{color:var(--in)}
 .why{margin:0 0 14px;max-width:48ch}
+.when{font-size:clamp(19px,3vw,22px);font-weight:600;margin:-4px 0 12px;font-variant-numeric:tabular-nums}
+.hero .plan{margin:0 0 16px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{flex:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;white-space:nowrap}
 .art{width:100%;height:auto;max-height:250px}
@@ -90,6 +92,8 @@ input{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line)
     <div>
       <p class="kicker" id="kicker">Checking the weather…</p>
       <p class="verdict" id="verdict">One moment</p>
+      <p class="when" id="when"></p>
+      <div class="plan" id="plan"></div>
       <p class="why" id="why"></p>
       <div class="chips" id="chips"></div>
       <p class="src" id="srcNote"></p>
@@ -145,7 +149,7 @@ input{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line)
 .hc.s-night{background:var(--bg);border-style:dashed}
 .s-night .dot{border:none;background:transparent;box-shadow:inset -4px -1px 0 0 var(--in)}
 .hc.s-night .meter b{background:var(--in);opacity:.55}
-.hc-d b{font-weight:600}.hc-d .po{color:var(--out)}.hc-d .pi{color:var(--in)}
+.hc-d b{font-weight:600}.hc-d .po{color:var(--outx)}.hc-d .pi{color:var(--in)}
 .plan{margin:0 0 18px}
 .pbar{display:flex;height:22px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--bg)}
 .pbar i{flex:1;border-right:1px solid var(--paper)}.pbar i:last-child{border-right:0}
@@ -168,8 +172,8 @@ input{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line)
 <section class="band" style="padding-top:0" id="hoursBand">
   <div class="sheet">
     <h2 id="hoursH">The next 24 hours, day and night</h2>
-    <p class="lede" id="hoursL">Every hour from now. The band shows where the washing is; each card shows that hour's drying power outside, and the tick is your line.</p>
-    <div class="plan" id="plan"></div>
+    <p class="lede" id="hoursL">From now through the night. Each card shows that hour's drying power outside, and the tick is your line. Night hours are folded into one card.</p>
+    <div class="psegs" id="psegs" style="margin:0 0 18px"></div>
     <div class="hours" id="hours"></div>
     <div class="legend">
       <span class="s-good"><i class="dot"></i>Good: at or above your line</span>
@@ -303,6 +307,7 @@ summary::-webkit-details-marker{display:none}summary{list-style:none}
       <h2>How did it go?</h2>
       <p class="mute small" style="margin:6px 0 8px">When you dry on the balcony, log the result. Your line updates itself from these days.</p>
       <div class="btns"><button id="logDry">Came in dry</button><button id="logDamp">Came in damp</button></div>
+      <p class="mute small" id="logWhat" style="margin:-6px 0 12px"></p>
       <div id="logBox"></div>
       <details id="syncD">
         <summary class="linkbtn">Link your Google Sheet</summary>
@@ -454,9 +459,9 @@ function plan(list){
   return segs;
 }
 const dayWord=d=>d===0?'':d===1?'tomorrow ':'the day after ';
-function best(hrs){
+function best(hrs,all){
   let b=null,cur=[];
-  for(const o of hrs){if(o.past)continue;if(o.wet){cur=[];continue}cur.push(o);const s=cur.reduce((a,x)=>a+x.p,0);if(!b||s>b.s)b={s,set:cur.slice()}}
+  for(const o of hrs){if(o.past&&!all)continue;if(o.wet){cur=[];continue}cur.push(o);const s=cur.reduce((a,x)=>a+x.p,0);if(!b||s>b.s)b={s,set:cur.slice()}}
   return b;
 }
 const status=o=>o.night?'night':o.wet?'rain':o.p>=THR?'good':o.p>=THR*0.8?'mid':'poor';
@@ -478,7 +483,7 @@ function assess(){
   const s=b.set,p=b.s/s.length,T=avg(s,'T'),RH=avg(s,'RH'),w=avg(s,'w');
   const span=hh(s[0].t)+'–'+hh(s[s.length-1].t+3600);
   const cond={t:T,rh:RH,dp:s[0].dp!=null?avg(s,'dp'):dew(T,RH),w,sw:avg(s,'sw'),src:'forecast'};
-  return Object.assign(judge(p),{why:whyText(cond,p,span),chips:[(day===1?'Tomorrow ':'')+span],span,cond});
+  return Object.assign(judge(p),{why:whyText(cond,p,span),chips:[],span,from:s[0].t,to:s[s.length-1].t+3600,cond});
 }
 function judge(p){
   if(p>=THR)return{kind:'out',p,title:'Hang it on the balcony'};
@@ -498,6 +503,8 @@ function render(){
   else k.textContent=live?'Using the weather you entered':'Using the weather you entered (live forecast not reachable here)';
   const v=$('verdict');v.textContent=a.title;v.className='verdict '+a.kind;
   $('why').textContent=a.why;
+  const dhTxt=dhOn(S.inT)?', dehumidifier on':'';
+  $('when').textContent=!(live&&!S.manual)?'':(day===1?'Tomorrow: ':'')+(a.from?'Out '+hh(a.from)+' · in by '+hh(a.to)+(a.kind==='mid'?', then finish inside':''):'Inside '+(day===1?'all day':'today')+dhTxt);
   $('chips').innerHTML=a.chips.concat(['Sheltered balcony','Your line '+f1(THR)]).map(c=>'<span class="chip">'+esc(c)+'</span>').join('');
   $('srcNote').textContent=!live?'Live weather loads on the website version. Here you can try your two Manchester days with the presets in Outside weather.':'';
   $('sOut').style.display=a.kind==='in'?'none':'';$('sIn').style.display=a.kind==='in'?'':'none';
@@ -507,10 +514,10 @@ function render(){
 
 function dayNight(){
   const band=$('hoursBand');
-  if(!live||S.manual){band.style.display='none';return}band.style.display='';
+  if(!live||S.manual){band.style.display='none';$('plan').innerHTML='';return}band.style.display='';
   const list=horizon();
   const box=$('hours');
-  if(!list.length){box.innerHTML='<p class="mute">No hours left in the forecast.</p>';$('plan').innerHTML='';return}
+  if(!list.length){box.innerHTML='<p class="mute">No hours left in the forecast.</p>';$('plan').innerHTML='';$('psegs').innerHTML='';return}
   const now=Date.now()/1000,mx=Math.max(THR*1.8,...list.map(o=>o.p));
   const segs=plan(list),outs=segs.filter(s=>s.pl!=='in');
   const at=t=>{const d=dayIdx(t);return hh(t)+(d===1?' tomorrow':d>1?' (day after)':'')};
@@ -522,14 +529,22 @@ function dayNight(){
   $('plan').innerHTML='<div class="pbar" role="img" aria-label="Where the washing is over the next 24 hours">'
     +list.map(o=>'<i class="'+(o.pl==='out'?'p-out':o.pl==='mid'?'p-mid':o.night?'p-nt':'p-in')+'" title="'+hh(o.t)+'"></i>').join('')+'</div>'
     +'<div class="pax" aria-hidden="true">'+list.map((o,i)=>'<span>'+(i===0?'Now':(new Date((o.t+wx.off)*1000).getUTCHours()%6===0?hh(o.t):''))+'</span>').join('')+'</div>'
-    +'<div class="psegs">'+segs.map((s,i)=>'<div><i class="sw '+sw(s)+'"></i><span class="tm">'+(i===0?'Now':at(s.from))+' – '+at(s.to)+'</span><span class="wh">'+what(s)+'</span></div>').join('')+'</div>';
-  box.innerHTML=list.map((o,i)=>{const s=status(o),isNow=o.t<=now&&now<o.t+3600,tm=isNow?'Now':hh(o.t),newDay=(i===0&&o.d>0)||(i>0&&o.d!==list[i-1].d);
+    ;
+  $('psegs').innerHTML=segs.map((s,i)=>'<div><i class="sw '+sw(s)+'"></i><span class="tm">'+(i===0?'Now':at(s.from))+' – '+at(s.to)+'</span><span class="wh">'+what(s)+'</span></div>').join('');
+  const groups=[];list.forEach(o=>{const L=groups[groups.length-1];if(o.night&&L&&L.night)L.hrs.push(o);else groups.push({night:o.night,hrs:[o]})});
+  const nightCard=(g,i)=>{const h=g.hrs,f=h[0],l=h[h.length-1],mxP=Math.max(...h.map(o=>o.p)),lo=Math.min(...h.map(o=>o.T)),hi=Math.max(...h.map(o=>o.T));
+    return '<div class="hc s-night"><div class="hc-top"><span class="hc-t">'+(f.t<=now&&now<f.t+3600?'Now':hh(f.t))+'–'+hh(l.t+3600)+'</span><i class="dot" aria-hidden="true"></i></div>'
+    +'<div class="hc-d">Night, '+h.length+' h · <b class="pi">Inside</b></div>'
+    +'<div class="hc-temp">'+(r0(lo)===r0(hi)?r0(lo):r0(lo)+'–'+r0(hi))+'°C</div><div class="hc-meta">Up to '+r0(Math.max(...h.map(o=>o.RH)))+'% RH</div><div class="hc-rain">Rain up to '+r0(Math.max(...h.map(o=>o.pp)))+'%</div>'
+    +'<div class="meter" title="Highest drying power '+f1(mxP)+', your line '+f1(THR)+'"><b style="width:'+Math.max(3,mxP/mx*100).toFixed(1)+'%"></b><u style="left:'+(THR/mx*100).toFixed(1)+'%"></u></div>'
+    +'<div class="hc-p"><span class="hc-s">Night</span><span>up to '+f1(mxP)+'</span></div></div>'};
+  box.innerHTML=groups.map((g,gi)=>g.night&&g.hrs.length>1?nightCard(g,gi):g.hrs[0]).map((x,gi)=>typeof x==='string'?x:((o,i)=>{const s=status(o),isNow=o.t<=now&&now<o.t+3600,tm=isNow?'Now':hh(o.t),newDay=(i===0&&o.d>0)||(i>0&&o.d!==list[i-1].d)||(i>0&&list[i-1].night&&!o.night&&o.d>0);
     const pl=o.pl==='in'?'<b class="pi">Inside</b>':'<b class="po">Balcony</b>';
     return '<div class="hc s-'+s+'"><div class="hc-top"><span class="hc-t">'+tm+'</span><i class="dot" aria-hidden="true"></i></div>'
     +'<div class="hc-d">'+(newDay?(o.d===1?'Tomorrow':'Day after')+' · ':'')+pl+'</div>'
     +'<div class="hc-temp">'+r0(o.T)+'°C</div><div class="hc-meta">'+r0(o.RH)+'% RH · '+r0(o.w)+' km/h</div><div class="hc-rain">Rain '+r0(o.pp)+'%</div>'
     +'<div class="meter" title="Drying power '+f1(o.p)+', your line '+f1(THR)+'"><b style="width:'+Math.max(3,o.p/mx*100).toFixed(1)+'%"></b><u style="left:'+(THR/mx*100).toFixed(1)+'%"></u></div>'
-    +'<div class="hc-p"><span class="hc-s">'+SW[s]+'</span><span>'+f1(o.p)+'</span></div></div>'}).join('');
+    +'<div class="hc-p"><span class="hc-s">'+SW[s]+'</span><span>'+f1(o.p)+'</span></div></div>'})(x,list.indexOf(x))).join('');
   $('hoursSrc').textContent='Open-Meteo forecast for '+S.loc.name+', pulled '+hm(wx.at)+'. Bars share one scale. The balcony stretch is the best dry run of three or more daylight hours; washing stays in at night because the air near the ground gets damp after dark.';
 }
 
@@ -621,6 +636,7 @@ function form(){
 function logView(){
   const L=S.log.slice().sort((a,b)=>a.d<b.d?1:-1);
   $('logBox').innerHTML=L.length?'<table class="log"><thead><tr><th>Day</th><th class="n">Power</th><th>Result</th><th></th></tr></thead><tbody>'+L.slice(0,10).map(e=>'<tr><td>'+esc(e.d)+'</td><td class="n">'+f1(+e.p)+'</td><td>'+(e.ok?'Dry':'Damp')+'</td><td class="n"><button data-del="'+esc(e.d)+'" aria-label="Remove '+esc(e.d)+'">Remove</button></td></tr>').join('')+'</tbody></table>':'<p class="mute small" style="margin:0">Nothing logged yet.</p>';
+  const LW=loggedDay();$('logWhat').textContent=LW&&LW.p!=null?'Logs today'+(LW.span?'’s balcony stretch, '+LW.span:'')+': drying power '+f1(LW.p)+'.':'';
   $('lineV').textContent=f1(THR);$('lineHow').textContent=lineInfo;
 }
 
@@ -653,13 +669,23 @@ const r1=v=>v==null||!isFinite(v)?'':Math.round(v*10)/10;
 const stamp=()=>todayKey()+' '+hm(new Date());
 const linked=()=>!!(S.sheet.url&&S.sheet.key);
 const shMsg=t=>{$('shMsg').textContent=t};
+// What a log entry records: today's balcony stretch, including hours already past,
+// so an evening tap never picks up tomorrow's forecast.
+function loggedDay(){
+  if(S.manual||!live||!wx)return lastA;
+  const hrs=hours(0),b=best(hrs,true);
+  const mk=(set,span)=>{const T=avg(set,'T'),RH=avg(set,'RH');return{p:avg(set,'p'),span,cond:{t:T,rh:RH,dp:set[0].dp!=null?avg(set,'dp'):dew(T,RH),w:avg(set,'w'),sw:avg(set,'sw'),src:'forecast'}}};
+  if(b&&b.set.length>=3)return mk(b.set,hh(b.set[0].t)+'–'+hh(b.set[b.set.length-1].t+3600));
+  const dry=hrs.filter(o=>!o.wet);
+  return dry.length?mk(dry,''):hrs.length?mk(hrs,''):lastA;
+}
 const logIt=ok=>{
-  if(lastP==null)return;const d=todayKey(),c=(lastA&&lastA.cond)||{};
-  const e={d,p:Math.round(lastP*100)/100,ok};
+  const L=loggedDay();if(!L||L.p==null)return;const d=todayKey(),c=L.cond||{};
+  const e={d,p:Math.round(L.p*100)/100,ok};
   S.log=S.log.filter(x=>x.d!==d);S.log.push(e);save();render();
   if(!linked())return;
   shMsg('Sending to the sheet…');
-  sheetCall({action:'add',entry:{d,ok,p:e.p,thr:THR,place:S.loc.name+' · balcony',span:(lastA&&lastA.span)||'',t:r1(c.t),rh:c.rh==null?'':Math.round(c.rh),dp:r1(c.dp),w:c.w==null?'':Math.round(c.w),inT:S.inT,inRH:S.inRH,src:c.src||'',at:stamp()}})
+  sheetCall({action:'add',entry:{d,ok,p:e.p,thr:THR,place:S.loc.name+' · balcony',span:L.span||'',t:r1(c.t),rh:c.rh==null?'':Math.round(c.rh),dp:r1(c.dp),w:c.w==null?'':Math.round(c.w),inT:S.inT,inRH:S.inRH,src:c.src||'',at:stamp()}})
     .then(()=>shMsg('Saved '+d+' to your sheet.')).catch(err=>shMsg('Saved here, but the sheet did not answer: '+err.message));
 };
 async function sheetCall(body){
