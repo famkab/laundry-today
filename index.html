@@ -251,6 +251,14 @@ details p{margin:0 0 10px;max-width:70ch}
       <div class="btns"><button id="logDry">Came in dry</button><button id="logDamp">Came in damp</button></div>
       <div id="logBox"></div>
       <p class="sug" id="sug"></p>
+      <details id="syncD">
+        <summary>Google Sheet link</summary>
+        <p class="mute small">Paste the web app address from your Laundry log sheet's Apps Script, and the key word you set in it. Each log then goes to the sheet, and the sheet's days show here on any device.</p>
+        <div class="field"><label for="shUrl">Web app address (ends in /exec)</label><input id="shUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
+        <div class="field"><label for="shKey">Key word</label><input id="shKey" type="password" autocomplete="off"></div>
+        <div class="btns"><button id="shSave">Link and sync</button><button id="shOff">Unlink</button></div>
+      </details>
+      <p class="mute small" id="shMsg" style="margin:8px 0 0"></p>
     </div>
     <div class="sheet">
       <h2>Good enough line</h2>
@@ -277,11 +285,13 @@ S.man=Object.assign({},D.man,S.man||{});S.loc=S.loc&&isFinite(S.loc.lat)?S.loc:D
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let wx=null,live=false,day=0,dayAuto=true,lastP=null;
+let wx=null,live=false,day=0,dayAuto=true,lastP=null,lastA=null;
+S.sheet=Object.assign({url:'',key:''},S.sheet||{});
 
 const es=T=>6.112*Math.exp(17.67*T/(T+243.5));
 const sat=T=>216.7*es(T)/(T+273.15);
 const def=(T,RH)=>Math.max(0,sat(T)*(1-Math.min(RH,100)/100));
+const dew=(T,RH)=>{const g=Math.log(Math.max(RH,1)/100)+17.67*T/(T+243.5);return 243.5*g/(17.67-g)};
 const wf=k=>1+0.54*(Math.max(0,k)/3.6*0.748);
 const sunB=sw=>1+Math.min(Math.max(sw||0,0),500)/500*0.6;
 const pow=(T,RH,k,sw)=>def(T,RH)*wf((k||0)*S.expo)*sunB(sw);
@@ -322,8 +332,9 @@ function assess(){
   const useMan=S.manual||!live;
   if(useMan){
     const m=S.man,p=pow(m.t,m.rh,m.w,0);
-    if(m.rain)return{kind:'in',p,title:'Dry it inside',why:'Rain is expected, so the line is out today.',chips:[m.t+'°C',m.rh+'%',m.w+' km/h']};
-    return Object.assign(judge(p),{why:whyText(def(m.t,m.rh),m.w,p,''),chips:[m.t+'°C outside',m.rh+'% humidity',m.w+' km/h wind']});
+    const cond={t:m.t,rh:m.rh,dp:dew(m.t,m.rh),w:m.w,src:'entered'};
+    if(m.rain)return{kind:'in',p,title:'Dry it inside',why:'Rain is expected, so the line is out today.',chips:[m.t+'°C',m.rh+'%',m.w+' km/h'],cond};
+    return Object.assign(judge(p),{why:whyText(def(m.t,m.rh),m.w,p,''),chips:[m.t+'°C outside',m.rh+'% humidity',m.w+' km/h wind'],cond});
   }
   const hrs=hours(day),b=best(hrs);
   if(!b||b.set.length<3){
@@ -332,7 +343,8 @@ function assess(){
   }
   const s=b.set,p=b.s/s.length,T=avg(s,'T'),RH=avg(s,'RH'),w=avg(s,'w');
   const span=hh(s[0].t)+'–'+hh(s[s.length-1].t+3600);
-  return Object.assign(judge(p),{why:whyText(def(T,RH),Math.round(w),p,span),chips:[span,Math.round(T)+'°C',Math.round(RH)+'% humidity',Math.round(w)+' km/h wind'],span});
+  const cond={t:T,rh:RH,dp:s[0].dp!=null?avg(s,'dp'):dew(T,RH),w,src:'forecast'};
+  return Object.assign(judge(p),{why:whyText(def(T,RH),Math.round(w),p,span),chips:[span,Math.round(T)+'°C',Math.round(RH)+'% humidity',Math.round(w)+' km/h wind'],span,cond});
 }
 function judge(p){
   if(p>=S.thr*1.15)return{kind:'out',p,title:'Hang it outside'};
@@ -345,7 +357,7 @@ function whyText(d,w,p,span){
 }
 
 function render(){
-  const a=assess();lastP=a.p;
+  const a=assess();lastP=a.p;lastA=a;
   const k=$('kicker');
   if(live&&!S.manual){const lbl=day===0?'Today':'Tomorrow';k.textContent=lbl+' in '+S.loc.name+' · updated '+String(wx.at.getHours()).padStart(2,'0')+':'+String(wx.at.getMinutes()).padStart(2,'0')}
   else k.textContent=live?'Using the weather you entered':'Using the weather you entered (live forecast not reachable here)';
@@ -440,7 +452,7 @@ document.addEventListener('click',e=>{
   const s=e.target.closest('[data-s]');if(s){bump(s.dataset.s,+s.dataset.v);save();render();return}
   const p=e.target.closest('[data-p]');if(p){S.man=Object.assign(S.man,[{t:5,rh:82,w:15,rain:false},{t:7,rh:93,w:15,rain:false}][+p.dataset.p]);if(live)S.manual=true;save();render();return}
   const t=e.target.closest('#tabs button');if(t){day=+t.dataset.d;dayAuto=false;render();return}
-  const d=e.target.closest('[data-del]');if(d){S.log=S.log.filter(x=>x.d!==d.dataset.del);save();render();return}
+  const d=e.target.closest('[data-del]');if(d){const day=d.dataset.del;S.log=S.log.filter(x=>x.d!==day);save();render();if(linked())sheetCall({action:'delete',d:day}).then(()=>shMsg('Removed '+day+' from the sheet.')).catch(err=>shMsg('Removed here, but the sheet did not answer: '+err.message));return}
   if(e.target.id==='useSug'){S.thr=+e.target.dataset.v;save();render();return}
   const r=e.target.closest('[data-loc]');if(r){const o=JSON.parse(r.dataset.loc);S.loc=o;save();$('locPanel').classList.remove('on');$('locOpen').setAttribute('aria-expanded','false');$('locRes').innerHTML='';dayAuto=true;load()}
 });
@@ -450,7 +462,48 @@ $('mRain').addEventListener('change',e=>{S.man.rain=e.target.checked;save();rend
 $('manual').addEventListener('change',e=>{S.manual=e.target.checked;save();render()});
 $('expo').addEventListener('change',e=>{S.expo=+e.target.value;save();render()});
 $('thr').addEventListener('input',e=>{S.thr=+e.target.value;save();render()});
-const logIt=ok=>{if(lastP==null)return;const d=todayKey();S.log=S.log.filter(x=>x.d!==d);S.log.push({d,p:Math.round(lastP*100)/100,ok});save();render()};
+const r1=v=>v==null||!isFinite(v)?'':Math.round(v*10)/10;
+const stamp=()=>{const d=new Date();return todayKey()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const logIt=ok=>{
+  if(lastP==null)return;const d=todayKey(),c=(lastA&&lastA.cond)||{};
+  const e={d,p:Math.round(lastP*100)/100,ok};
+  S.log=S.log.filter(x=>x.d!==d);S.log.push(e);save();render();
+  if(!linked())return;
+  shMsg('Sending to the sheet…');
+  sheetCall({action:'add',entry:{d,ok,p:e.p,thr:S.thr,place:S.loc.name,span:(lastA&&lastA.span)||'',t:r1(c.t),rh:c.rh==null?'':Math.round(c.rh),dp:r1(c.dp),w:c.w==null?'':Math.round(c.w),inT:S.inT,inRH:S.inRH,src:c.src||'',at:stamp()}})
+    .then(()=>shMsg('Saved '+d+' to your sheet.')).catch(err=>shMsg('Saved here, but the sheet did not answer: '+err.message));
+};
+const linked=()=>!!(S.sheet.url&&S.sheet.key);
+const shMsg=t=>{$('shMsg').textContent=t};
+async function sheetCall(body){
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);
+  try{
+    const r=await fetch(S.sheet.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:S.sheet.key},body)),signal:ac.signal});
+    const j=await r.json();
+    if(!j.ok)throw new Error(j.error||'no answer');
+    return j;
+  }catch(err){throw new Error(err.name==='AbortError'?'timed out':(err.message==='Failed to fetch'?'not reachable':err.message))}
+  finally{clearTimeout(tm)}
+}
+async function sync(){
+  if(!linked()){shMsg('');return}
+  shMsg('Syncing with your sheet…');
+  try{
+    const j=await sheetCall({action:'list'}),remote=new Map((j.log||[]).map(x=>[x.d,x]));
+    const localOnly=S.log.filter(x=>!remote.has(x.d));
+    S.log=[...remote.values(),...localOnly];save();render();
+    for(const x of localOnly)await sheetCall({action:'add',entry:{d:x.d,ok:x.ok,p:x.p,thr:S.thr,place:S.loc.name,src:'from this device',at:stamp()}});
+    shMsg('Linked to your sheet · '+S.log.length+' day'+(S.log.length===1?'':'s')+' logged'+(localOnly.length?' ('+localOnly.length+' sent up)':'')+'.');
+  }catch(err){shMsg('Sheet link: '+err.message+'. Check the address and key word.')}
+}
+$('shSave').addEventListener('click',()=>{
+  const u=$('shUrl').value.trim(),k=$('shKey').value;
+  if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)){shMsg('That address should start with https://script.google.com/');return}
+  if(!k){shMsg('Add the key word you set in the script.');return}
+  S.sheet={url:u,key:k};save();sync();
+});
+$('shOff').addEventListener('click',()=>{S.sheet={url:'',key:''};save();$('shUrl').value='';$('shKey').value='';shMsg('Unlinked. Your logs stay in the sheet and on this device.')});
+$('shUrl').value=S.sheet.url;$('shKey').value=S.sheet.key;
 $('logDry').addEventListener('click',()=>logIt(true));$('logDamp').addEventListener('click',()=>logIt(false));
 $('locOpen').addEventListener('click',()=>{const on=$('locPanel').classList.toggle('on');$('locOpen').setAttribute('aria-expanded',String(on));if(on)$('locQ').focus()});
 $('locForm').addEventListener('submit',async e=>{
@@ -470,7 +523,7 @@ $('geo').addEventListener('click',()=>{
   catch(e){msg.textContent='Location is not available here. Search by town or postcode instead.'}
 });
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&wx&&Date.now()-wx.at>30*60000)load()});
-form();load();
+form();load();sync();
 }
 </script>
 </body>
