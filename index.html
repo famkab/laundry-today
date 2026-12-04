@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laundry today</title>
+<meta name="theme-color" content="#f2f1ed">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical, a morning glance
+   IDEA: an e-ink notebook page: a washing line sketched in ink above the day's numbers
+   PICTURE: line drawing that switches between washing line and airer + dehumidifier
+   COLOUR and TYPE: warm grey paper, charcoal ink, muted ochre (outside), muted slate (inside); Figtree
+   LAYOUT: verdict + drawing first, then the comparison, the hours, your home, the diary */
+:root{color-scheme:light dark;--bg:light-dark(#f2f1ed,#1b1b1a);--paper:light-dark(#fbfaf7,#242422);--ink:light-dark(#1e1e1c,#e9e7e1);--mute:light-dark(#6b6964,#a3a099);--line:light-dark(#d8d5ce,#3b3a37);--out:light-dark(#b08a3e,#c9a35a);--outs:light-dark(#efe5cf,#3d3423);--in:light-dark(#5f7387,#8ea3b7);--ins:light-dark(#dfe5ea,#2b333b);--no:light-dark(#9a6a5f,#c08e83)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(5vw,16px);max-width:1100px;margin:0 auto}
+h1,h2,h3{font-weight:600;margin:0;text-wrap:balance}
+h2{font-size:20px;line-height:1.2;margin-bottom:12px}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.6vw,28px)}
+.mute{color:var(--mute)}.small{font-size:14px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--paper);cursor:pointer}
+button:hover{border-color:var(--mute)}
+:focus-visible{outline:2px solid var(--in);outline-offset:2px}
+input,select{min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding-bottom:0}
+.top h1{font-size:clamp(26px,4vw,34px);line-height:1.05;margin-right:auto}
+.locbtn{min-height:36px;padding:0 12px;font-size:14px}
+</style>
+<header class="band top">
+  <h1>Laundry today</h1>
+  <span class="mute small" id="where">Manchester</span>
+  <button class="locbtn" id="locOpen" aria-expanded="false">Change place</button>
+</header>
+
+<style>
+.locpanel{display:none;margin-top:12px}
+.locpanel.on{display:block}
+.locrow{display:flex;flex-wrap:wrap;gap:8px}
+.locrow input{flex:1 1 220px}
+.results{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+</style>
+<section class="band" style="padding-top:0;padding-bottom:0">
+  <div class="locpanel sheet" id="locPanel">
+    <form class="locrow" id="locForm">
+      <label class="sr" for="locQ" hidden>Town or postcode</label>
+      <input id="locQ" placeholder="Town or UK postcode" autocomplete="off">
+      <button type="submit">Search</button>
+      <button type="button" id="geo">Use my location</button>
+    </form>
+    <div class="results" id="locRes"></div>
+    <p class="mute small" id="locMsg" style="margin:8px 0 0"></p>
+  </div>
+</section>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:center}
+.kicker{font-size:14px;color:var(--mute);margin:0 0 6px}
+.verdict{font-size:clamp(34px,6vw,52px);line-height:1.05;font-weight:700;margin:0 0 12px}
+.verdict.out{color:var(--out)}.verdict.in{color:var(--in)}.verdict.mid{color:var(--ink)}
+.why{margin:0 0 14px;max-width:46ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;white-space:nowrap}
+.art{width:100%;height:auto;max-height:260px}
+.art .k{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.art .p{fill:var(--paper);stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
+.art .o{fill:var(--outs);stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
+.art .s{fill:var(--ins);stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
+.sway{transform-box:fill-box;transform-origin:50% 0;animation:sway 4s ease-in-out infinite alternate}
+.sway.b{animation-delay:-1.3s}.sway.c{animation-delay:-2.6s}
+@keyframes sway{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
+.drift{animation:drift 3s ease-in-out infinite}
+@keyframes drift{0%{opacity:0;transform:translateY(6px)}50%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+.note{font-size:13px;color:var(--mute);margin:12px 0 0}
+@media(max-width:600px){.hero{grid-template-columns:1fr}.art{max-height:200px}}
+</style>
+<section class="band">
+  <div class="sheet hero">
+    <div>
+      <p class="kicker" id="kicker">Checking the weather…</p>
+      <p class="verdict mid" id="verdict">One moment</p>
+      <p class="why" id="why"></p>
+      <div class="chips" id="chips"></div>
+      <p class="note" id="srcNote"></p>
+    </div>
+    <svg class="art" viewBox="0 0 320 200" role="img" aria-labelledby="artT">
+      <title id="artT">Drawing of where to dry the washing</title>
+      <line class="k" x1="10" y1="190" x2="310" y2="190"/>
+      <g id="sOut">
+        <g id="sun"><circle class="o" cx="268" cy="38" r="15"/><path class="k" d="M268 14v-6M268 68v-6M244 38h-6M298 38h-6M251 21l-4-4M289 59l-4-4M251 55l-4 4M289 17l-4 4"/></g>
+        <path id="cloud" class="p" d="M236 52q-14 0-14-12 0-12 14-11 4-12 18-11 12 1 15 11 13-1 13 11t-13 12z"/>
+        <g id="drops" class="k"><path d="M240 64l-3 8M254 64l-3 8M268 64l-3 8"/></g>
+        <path class="k" d="M30 190V60M290 190V60M24 60h12M284 60h12"/>
+        <path class="k" d="M30 66Q160 96 290 66"/>
+        <g transform="translate(92,77)"><g class="sway"><path class="o" d="M-22 0L-8-2Q0 6 8-2L22 0 30 14 20 19 16 12V46H-16V12L-20 19-30 14Z"/></g></g>
+        <g transform="translate(160,81)"><g class="sway b"><rect class="s" x="-22" y="0" width="44" height="56" rx="2"/><path class="k" d="M-22 44h44M-22 49h44"/></g></g>
+        <g transform="translate(226,77)"><g class="sway c"><path class="p" d="M-14 0h8v26q0 8-8 8h-8q-4-4 2-7h6z"/><path class="p" d="M4 0h8v26q0 8-8 8h-8q-4-4 2-7h6z"/></g></g>
+      </g>
+      <g id="sIn" style="display:none">
+        <path class="k" d="M40 190L56 84M180 190L164 84M56 84h108M53 104h114M50 124h120M47 144h126"/>
+        <rect class="o" x="70" y="84" width="40" height="52" rx="2"/>
+        <rect class="s" x="122" y="84" width="34" height="40" rx="2"/>
+        <rect class="p" x="218" y="108" width="60" height="82" rx="8"/>
+        <path class="k" d="M228 120h40M228 126h40M228 132h40"/>
+        <circle class="p" cx="248" cy="164" r="6"/>
+        <path class="k drift" d="M226 96q6-6 12 0t12 0 12 0 12 0"/>
+        <path class="k drift" style="animation-delay:-1.5s" d="M226 84q6-6 12 0t12 0 12 0 12 0"/>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<style>
+.cmp{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.2em;gap:12px;align-items:center}
+.track{position:relative;height:18px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px;transition:width .6s}
+.tick{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink)}
+.val{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:520px){.row{grid-template-columns:minmax(0,1fr) 3.6em}.row .track{grid-column:1/-1;order:3}}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="sheet">
+    <h2 id="cmpH">How fast each option dries</h2>
+    <div class="cmp" id="cmp"></div>
+    <p class="note">Drying power = how much water the air can still take (g/m³) × a boost for wind and sun. The black tick is your “good enough outside” line. Inside is usually faster; outside wins because it costs nothing.</p>
+  </div>
+</section>
+
+<style>
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.strip{position:relative;display:flex;gap:4px;height:150px;align-items:stretch}
+.hr{flex:1;display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
+.bar{height:118px;display:flex;align-items:flex-end}
+.bar i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--line)}
+.hr.best .bar i{background:var(--out)}
+.hr.wet .bar i{background:repeating-linear-gradient(135deg,var(--in) 0 3px,transparent 3px 7px);border:1px solid var(--in)}
+.hr.past{opacity:.35}
+.hr span{height:26px;line-height:26px;text-align:center;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.thr{position:absolute;left:0;right:0;border-top:1.5px dashed var(--ink);pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px;color:var(--mute)}
+.legend b{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.empty{padding:24px 0;color:var(--mute)}
+</style>
+<section class="band" style="padding-top:0" id="hoursBand">
+  <div class="sheet">
+    <h2>Daylight hours</h2>
+    <div class="tabs" id="tabs">
+      <button data-d="0" aria-pressed="true">Today</button>
+      <button data-d="1" aria-pressed="false">Tomorrow</button>
+    </div>
+    <div class="strip" id="strip"></div>
+    <div class="legend">
+      <span><b style="background:var(--out)"></b>Best dry stretch</span>
+      <span><b style="background:repeating-linear-gradient(135deg,var(--in) 0 3px,transparent 3px 7px);border:1px solid var(--in)"></b>Rain likely</span>
+      <span><b style="border-top:1.5px dashed var(--ink);height:0;border-radius:0"></b>Good enough line</span>
+    </div>
+  </div>
+</section>
+
+<style>
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.field{display:grid;gap:4px;margin-bottom:12px}
+.field label{font-size:14px;color:var(--mute)}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px}
+.step button{padding:0;font-size:20px}
+.step input{text-align:center;font-variant-numeric:tabular-nums}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.presets button{font-size:14px;min-height:38px}
+.switch{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:15px}
+.switch input{min-height:22px;width:22px;height:22px;accent-color:var(--in)}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="grid2">
+    <div class="sheet">
+      <h2>Your home this morning</h2>
+      <div class="field"><label for="inT">Indoor temperature (°C)</label>
+        <div class="step"><button data-s="inT" data-v="-0.5" aria-label="Lower">−</button><input id="inT" type="number" inputmode="decimal" step="0.5"><button data-s="inT" data-v="0.5" aria-label="Raise">+</button></div></div>
+      <div class="field"><label for="inRH">Indoor humidity (%)</label>
+        <div class="step"><button data-s="inRH" data-v="-1" aria-label="Lower">−</button><input id="inRH" type="number" inputmode="numeric" step="1"><button data-s="inRH" data-v="1" aria-label="Raise">+</button></div></div>
+      <div class="field"><label for="dh">Dehumidifier brings the room down to (%)</label>
+        <div class="step"><button data-s="dh" data-v="-5" aria-label="Lower">−</button><input id="dh" type="number" inputmode="numeric" step="5"><button data-s="dh" data-v="5" aria-label="Raise">+</button></div></div>
+      <div class="field"><label for="expo">Where the line hangs</label>
+        <select id="expo"><option value="1">Open garden, catches the wind</option><option value="0.6">Some shelter</option><option value="0.35">Sheltered yard or balcony</option></select></div>
+    </div>
+    <div class="sheet">
+      <h2>Outside weather</h2>
+      <label class="switch"><input type="checkbox" id="manual"> Enter it myself</label>
+      <p class="mute small" id="manNote" style="margin:0 0 12px"></p>
+      <div id="manBox">
+        <div class="presets" id="presets"><button data-p="0">3 Dec · 5°C, 82%</button><button data-p="1">4 Dec · 7°C, 93%</button></div>
+        <div class="field"><label for="mT">Temperature (°C)</label>
+          <div class="step"><button data-s="mT" data-v="-0.5" aria-label="Lower">−</button><input id="mT" type="number" inputmode="decimal" step="0.5"><button data-s="mT" data-v="0.5" aria-label="Raise">+</button></div></div>
+        <div class="field"><label for="mRH">Humidity (%)</label>
+          <div class="step"><button data-s="mRH" data-v="-1" aria-label="Lower">−</button><input id="mRH" type="number" inputmode="numeric" step="1"><button data-s="mRH" data-v="1" aria-label="Raise">+</button></div></div>
+        <div class="field"><label for="mW">Wind (km/h)</label>
+          <div class="step"><button data-s="mW" data-v="-1" aria-label="Lower">−</button><input id="mW" type="number" inputmode="numeric" step="1"><button data-s="mW" data-v="1" aria-label="Raise">+</button></div></div>
+        <label class="switch"><input type="checkbox" id="mRain"> Rain expected today</label>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.log{width:100%;border-collapse:collapse;font-size:15px}
+.log th,.log td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+.log td.n{text-align:right;font-variant-numeric:tabular-nums}
+.log button{min-height:32px;padding:0 10px;font-size:13px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+.sug{margin:12px 0 0;font-size:15px}
+.rng{display:flex;align-items:center;gap:12px;margin-top:8px}
+.rng input{flex:1;accent-color:var(--ink);min-height:30px;padding:0}
+details{margin-top:6px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+details p{margin:0 0 10px;max-width:70ch}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="grid2">
+    <div class="sheet">
+      <h2>How did it go?</h2>
+      <p class="mute small" style="margin:0 0 8px">When you dry outside, log the result. After a few days this suggests your own “good enough” line.</p>
+      <div class="btns"><button id="logDry">Came in dry</button><button id="logDamp">Came in damp</button></div>
+      <div id="logBox"></div>
+      <p class="sug" id="sug"></p>
+    </div>
+    <div class="sheet">
+      <h2>Good enough line</h2>
+      <p class="mute small" style="margin:0">Outdoor drying power needed before it says “hang it outside”.</p>
+      <div class="rng"><input type="range" id="thr" min="1" max="5" step="0.1" aria-label="Good enough line"><span class="val" id="thrV"></span></div>
+      <details>
+        <summary>How it works</summary>
+        <p>Wet clothes dry when the air around them can still take water. The page works out how many grams of water a cubic metre of air could still hold before it is saturated (the moisture deficit). At 5°C and 82% that is about 1.2 g/m³; at 7°C and 93% it is about 0.5 g/m³, so the second day dries less than half as fast.</p>
+        <p>Wind multiplies drying because it keeps replacing the damp air next to the fabric (the Penman wind factor, 1 + 0.54 × wind at 2 m in m/s). Sun adds a modest boost. Rain, or a probability of 50% or more, breaks the dry stretch.</p>
+        <p>Inside, still air gets a small boost, and the dehumidifier option uses your target humidity at your room temperature. The verdict compares the best dry stretch outside with your good enough line, and needs at least three dry daylight hours.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer class="band mute small" style="padding-top:0">Weather data by <a href="https://open-meteo.com/" style="color:inherit">Open-Meteo.com</a> (CC BY 4.0). Your settings stay in this browser.</footer>
+
+<script>
+{
+const K='laundry-advisor-v1';
+const D={loc:{name:'Manchester',lat:53.4808,lon:-2.2426},inT:16,inRH:68,dh:50,thr:2.5,expo:1,manual:false,man:{t:5,rh:82,w:15,rain:false},log:[]};
+let S;try{S=Object.assign({},D,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){S=Object.assign({},D)}
+S.man=Object.assign({},D.man,S.man||{});S.loc=S.loc&&isFinite(S.loc.lat)?S.loc:D.loc;if(!Array.isArray(S.log))S.log=[];
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let wx=null,live=false,day=0,dayAuto=true,lastP=null;
+
+const es=T=>6.112*Math.exp(17.67*T/(T+243.5));
+const sat=T=>216.7*es(T)/(T+273.15);
+const def=(T,RH)=>Math.max(0,sat(T)*(1-Math.min(RH,100)/100));
+const wf=k=>1+0.54*(Math.max(0,k)/3.6*0.748);
+const sunB=sw=>1+Math.min(Math.max(sw||0,0),500)/500*0.6;
+const pow=(T,RH,k,sw)=>def(T,RH)*wf((k||0)*S.expo)*sunB(sw);
+const f1=x=>(Math.round(x*10)/10).toFixed(1);
+const hh=t=>{const d=new Date((t+(wx?wx.off:0))*1000);return String(d.getUTCHours()).padStart(2,'0')+':00'};
+const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const LIM={inT:[0,35],inRH:[10,100],dh:[30,70],mT:[-15,35],mRH:[10,100],mW:[0,120]};
+
+async function getJSON(u){const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),9000);try{const r=await fetch(u,{signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(tm)}}
+
+async function load(){
+  $('kicker').textContent='Checking the weather…';
+  const u='https://api.open-meteo.com/v1/forecast?latitude='+S.loc.lat+'&longitude='+S.loc.lon+'&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m,shortwave_radiation&daily=sunrise,sunset&current=temperature_2m,relative_humidity_2m,wind_speed_10m&timezone=auto&timeformat=unixtime&forecast_days=2&wind_speed_unit=kmh';
+  try{const j=await getJSON(u);wx={h:j.hourly,d:j.daily,c:j.current,off:j.utc_offset_seconds||0,at:new Date()};live=true}
+  catch(e){wx=null;live=false}
+  if(live&&dayAuto){const f=hours(0).filter(o=>!o.past);day=f.length<3?1:0}
+  render();
+}
+
+function hours(d){
+  if(!wx)return[];
+  const h=wx.h,sr=wx.d.sunrise[d],ss=wx.d.sunset[d],now=Date.now()/1000,out=[];
+  h.time.forEach((t,i)=>{
+    if(t<sr-1800||t>ss-1800)return;
+    const o={t,T:h.temperature_2m[i],RH:h.relative_humidity_2m[i],w:h.wind_speed_10m[i],sw:h.shortwave_radiation[i],pp:h.precipitation_probability?(h.precipitation_probability[i]??0):0,pr:h.precipitation[i]??0};
+    o.p=pow(o.T,o.RH,o.w,o.sw);o.wet=o.pr>=0.1||o.pp>=50;o.past=d===0&&t+3600<=now;out.push(o)});
+  return out;
+}
+function best(hrs){
+  let b=null,cur=[];
+  for(const o of hrs){if(o.past)continue;if(o.wet){cur=[];continue}cur.push(o);const s=cur.reduce((a,x)=>a+x.p,0);if(!b||s>b.s)b={s,set:cur.slice()}}
+  return b;
+}
+const avg=(a,k)=>a.reduce((s,o)=>s+o[k],0)/a.length;
+
+function assess(){
+  const useMan=S.manual||!live;
+  if(useMan){
+    const m=S.man,p=pow(m.t,m.rh,m.w,0);
+    if(m.rain)return{kind:'in',p,title:'Dry it inside',why:'Rain is expected, so the line is out today.',chips:[m.t+'°C',m.rh+'%',m.w+' km/h']};
+    return Object.assign(judge(p),{why:whyText(def(m.t,m.rh),m.w,p,''),chips:[m.t+'°C outside',m.rh+'% humidity',m.w+' km/h wind']});
+  }
+  const hrs=hours(day),b=best(hrs);
+  if(!b||b.set.length<3){
+    const fut=hrs.filter(o=>!o.past),wet=fut.filter(o=>o.wet);
+    return{kind:'in',p:b?b.s/b.set.length:0,title:'Dry it inside',why:fut.length<3?'Not enough daylight left for the line.':(wet.length?'Rain is likely from '+hh(wet[0].t)+', leaving no dry stretch of three hours or more.':'No dry stretch of three hours or more.'),chips:[]};
+  }
+  const s=b.set,p=b.s/s.length,T=avg(s,'T'),RH=avg(s,'RH'),w=avg(s,'w');
+  const span=hh(s[0].t)+'–'+hh(s[s.length-1].t+3600);
+  return Object.assign(judge(p),{why:whyText(def(T,RH),Math.round(w),p,span),chips:[span,Math.round(T)+'°C',Math.round(RH)+'% humidity',Math.round(w)+' km/h wind'],span});
+}
+function judge(p){
+  if(p>=S.thr*1.15)return{kind:'out',p,title:'Hang it outside'};
+  if(p>=S.thr*0.85)return{kind:'mid',p,title:'Outside, then finish inside'};
+  return{kind:'in',p,title:'Dry it inside'};
+}
+function whyText(d,w,p,span){
+  const lead=span?'From '+span.replace('–',' to ')+' it stays dry. ':'';
+  return lead+'The air can still take '+f1(d)+' g of water per m³, and a '+w+' km/h breeze lifts drying power to '+f1(p)+' (your line is '+f1(S.thr)+').';
+}
+
+function render(){
+  const a=assess();lastP=a.p;
+  const k=$('kicker');
+  if(live&&!S.manual){const lbl=day===0?'Today':'Tomorrow';k.textContent=lbl+' in '+S.loc.name+' · updated '+String(wx.at.getHours()).padStart(2,'0')+':'+String(wx.at.getMinutes()).padStart(2,'0')}
+  else k.textContent=live?'Using the weather you entered':'Using the weather you entered (live forecast not reachable here)';
+  const v=$('verdict');v.textContent=a.title;v.className='verdict '+a.kind;
+  $('why').textContent=a.why;
+  $('chips').innerHTML=a.chips.map(c=>'<span class="chip">'+esc(c)+'</span>').join('');
+  $('srcNote').textContent=(!live?'Live weather loads on the website version; here you can try your two Manchester days with the presets below.':'');
+  $('sOut').style.display=a.kind==='in'?'none':'';$('sIn').style.display=a.kind==='in'?'':'none';
+  $('cloud').style.display=a.kind==='mid'?'':'none';$('drops').style.display='none';$('sun').style.opacity=a.kind==='mid'?.5:1;
+  const pin=def(S.inT,S.inRH)*1.08,pdh=def(S.inT,Math.min(S.dh,S.inRH))*1.2;
+  const rows=[['Outside'+(a.span?' (best stretch)':''),a.p,'var(--out)',true],['Inside now',pin,'var(--in)'],['Inside + dehumidifier',pdh,'var(--in)']];
+  const mx=Math.max(S.thr*1.3,...rows.map(r=>r[1]))*1.08;
+  $('cmp').innerHTML=rows.map(r=>'<div class="row"><span>'+r[0]+'</span><div class="track"><div class="fill" style="width:'+(r[1]/mx*100).toFixed(1)+'%;background:'+r[2]+'"></div>'+(r[3]?'<div class="tick" style="left:calc('+(S.thr/mx*100).toFixed(1)+'% - 1px)"></div>':'')+'</div><span class="val">'+f1(r[1])+'</span></div>').join('');
+  $('cmpH').textContent=day===1&&live&&!S.manual?'How fast each option dries tomorrow':'How fast each option dries';
+  strip(a);
+  form();logView();
+}
+
+function strip(a){
+  const box=$('strip'),band=$('hoursBand');
+  band.style.display=live&&!S.manual?'':'none';if(!live||S.manual)return;
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.d===day)));
+  const hrs=hours(day);
+  if(!hrs.length){box.innerHTML='<div class="empty">No daylight hours in the forecast.</div>';return}
+  const b=best(hrs),bs=new Set(b&&b.set.length>=3?b.set.map(o=>o.t):[]);
+  const mx=Math.max(S.thr*1.6,...hrs.map(o=>o.p));
+  box.innerHTML=hrs.map(o=>{const c=['hr',o.past?'past':'',o.wet?'wet':'',bs.has(o.t)?'best':''].join(' ');
+    return '<div class="'+c+'" title="'+hh(o.t)+': power '+f1(o.p)+', '+Math.round(o.T)+'°C, '+Math.round(o.RH)+'%, '+Math.round(o.w)+' km/h, rain '+Math.round(o.pp)+'%"><div class="bar"><i style="height:'+Math.max(4,o.p/mx*100).toFixed(1)+'%"></i></div><span>'+hh(o.t).slice(0,2)+'</span></div>'}).join('')
+    +'<div class="thr" style="bottom:calc(26px + '+(S.thr/mx*118).toFixed(1)+'px)"></div>';
+}
+
+function form(){
+  const set=(id,v)=>{const e=$(id);if(document.activeElement!==e)e.value=v};
+  set('inT',S.inT);set('inRH',S.inRH);set('dh',S.dh);set('mT',S.man.t);set('mRH',S.man.rh);set('mW',S.man.w);
+  $('mRain').checked=!!S.man.rain;$('manual').checked=!!S.manual;$('expo').value=String(S.expo);
+  $('thr').value=S.thr;$('thrV').textContent=f1(S.thr);
+  $('manBox').style.display=S.manual||!live?'':'none';
+  $('manual').disabled=!live;
+  $('manNote').textContent=live?(S.manual?'Using your numbers instead of the forecast.':'Live forecast for '+S.loc.name+'. Tick the box to try your own numbers.'):'The live forecast is not reachable here, so enter the numbers or use a preset.';
+  $('where').textContent=S.loc.name;
+}
+
+function logView(){
+  const L=S.log.slice().sort((a,b)=>a.d<b.d?1:-1);
+  $('logBox').innerHTML=L.length?'<table class="log"><thead><tr><th>Day</th><th class="n">Power</th><th>Result</th><th></th></tr></thead><tbody>'+L.slice(0,10).map(e=>'<tr><td>'+esc(e.d)+'</td><td class="n">'+f1(+e.p)+'</td><td>'+(e.ok?'Dry':'Damp')+'</td><td class="n"><button data-del="'+esc(e.d)+'" aria-label="Remove '+esc(e.d)+'">Remove</button></td></tr>').join('')+'</tbody></table>':'<p class="mute small" style="margin:0">Nothing logged yet.</p>';
+  const dry=S.log.filter(e=>e.ok).map(e=>+e.p),damp=S.log.filter(e=>!e.ok).map(e=>+e.p),g=$('sug');
+  g.innerHTML='';
+  if(dry.length&&damp.length){
+    const lo=Math.max(...damp),hi=Math.min(...dry);
+    if(hi>lo){const s=Math.round((lo+hi)/2*10)/10;g.innerHTML='Your days suggest a line of <b>'+f1(s)+'</b>. <button id="useSug" data-v="'+s+'">Use it</button>'}
+    else g.textContent='Your dry and damp days overlap, so keep logging for a clearer line.';
+  }else if(S.log.length)g.textContent='Log at least one dry and one damp day to get a suggestion.';
+}
+
+function bump(id,dv){
+  const m={inT:['inT'],inRH:['inRH'],dh:['dh'],mT:['man','t'],mRH:['man','rh'],mW:['man','w']}[id];
+  const cur=m.length===1?S[m[0]]:S.man[m[1]],nv=clamp(Math.round((cur+dv)*10)/10,...LIM[id]);
+  if(m.length===1)S[m[0]]=nv;else S.man[m[1]]=nv;
+}
+document.addEventListener('click',e=>{
+  const s=e.target.closest('[data-s]');if(s){bump(s.dataset.s,+s.dataset.v);save();render();return}
+  const p=e.target.closest('[data-p]');if(p){S.man=Object.assign(S.man,[{t:5,rh:82,w:15,rain:false},{t:7,rh:93,w:15,rain:false}][+p.dataset.p]);if(live)S.manual=true;save();render();return}
+  const t=e.target.closest('#tabs button');if(t){day=+t.dataset.d;dayAuto=false;render();return}
+  const d=e.target.closest('[data-del]');if(d){S.log=S.log.filter(x=>x.d!==d.dataset.del);save();render();return}
+  if(e.target.id==='useSug'){S.thr=+e.target.dataset.v;save();render();return}
+  const r=e.target.closest('[data-loc]');if(r){const o=JSON.parse(r.dataset.loc);S.loc=o;save();$('locPanel').classList.remove('on');$('locOpen').setAttribute('aria-expanded','false');$('locRes').innerHTML='';dayAuto=true;load()}
+});
+const inp=(id,fn)=>$(id).addEventListener('change',()=>{const v=parseFloat($(id).value);if(isFinite(v)){fn(clamp(v,...LIM[id]));save()}render()});
+inp('inT',v=>S.inT=v);inp('inRH',v=>S.inRH=v);inp('dh',v=>S.dh=v);inp('mT',v=>S.man.t=v);inp('mRH',v=>S.man.rh=v);inp('mW',v=>S.man.w=v);
+$('mRain').addEventListener('change',e=>{S.man.rain=e.target.checked;save();render()});
+$('manual').addEventListener('change',e=>{S.manual=e.target.checked;save();render()});
+$('expo').addEventListener('change',e=>{S.expo=+e.target.value;save();render()});
+$('thr').addEventListener('input',e=>{S.thr=+e.target.value;save();render()});
+const logIt=ok=>{if(lastP==null)return;const d=todayKey();S.log=S.log.filter(x=>x.d!==d);S.log.push({d,p:Math.round(lastP*100)/100,ok});save();render()};
+$('logDry').addEventListener('click',()=>logIt(true));$('logDamp').addEventListener('click',()=>logIt(false));
+$('locOpen').addEventListener('click',()=>{const on=$('locPanel').classList.toggle('on');$('locOpen').setAttribute('aria-expanded',String(on));if(on)$('locQ').focus()});
+$('locForm').addEventListener('submit',async e=>{
+  e.preventDefault();const q=$('locQ').value.trim();if(!q)return;const msg=$('locMsg'),res=$('locRes');msg.textContent='Searching…';res.innerHTML='';
+  try{
+    let list=[];
+    if(/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(q)){const j=await getJSON('https://api.postcodes.io/postcodes/'+encodeURIComponent(q));const r=j.result;list=[{name:(r.postcode+' · '+(r.admin_ward||r.admin_district)),lat:r.latitude,lon:r.longitude}]}
+    else{const j=await getJSON('https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&format=json&name='+encodeURIComponent(q));list=(j.results||[]).map(r=>({name:r.name+(r.admin1?', '+r.admin1:''),lat:r.latitude,lon:r.longitude,c:r.country}))}
+    if(!list.length){msg.textContent='No place found. Try a town name or full postcode.';return}
+    msg.textContent='Pick one:';
+    res.innerHTML=list.map(o=>'<button data-loc="'+esc(JSON.stringify({name:o.name,lat:o.lat,lon:o.lon}))+'">'+esc(o.name+(o.c?' ('+o.c+')':''))+'</button>').join('');
+  }catch(err){msg.textContent='Search is not reachable here. It works on the website version.'}
+});
+$('geo').addEventListener('click',()=>{
+  const msg=$('locMsg');
+  try{navigator.geolocation.getCurrentPosition(p=>{S.loc={name:'My location',lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3)};save();$('locPanel').classList.remove('on');dayAuto=true;load()},()=>{msg.textContent='Location was not shared. Search by town or postcode instead.'},{timeout:10000})}
+  catch(e){msg.textContent='Location is not available here. Search by town or postcode instead.'}
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&wx&&Date.now()-wx.at>30*60000)load()});
+form();load();
+}
+</script>
+</body>
+</html>
