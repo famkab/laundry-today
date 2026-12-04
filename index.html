@@ -291,7 +291,7 @@ summary::-webkit-details-marker{display:none}summary{list-style:none}
 .dots .d{position:absolute;width:14px;height:14px;margin-left:-7px;border-radius:50%}
 .dots .d.dry{background:var(--out);border:1.5px solid var(--out);top:calc(50% - 22px)}
 .dots .d.damp{border:1.5px solid var(--in);background:var(--paper);top:calc(50% + 8px)}
-.dots .d.ref{opacity:.55;border-style:dashed}
+.dots .ln.gd{background:none;border-left:2px dashed var(--mute);width:0;top:0}
 .dots .ln{position:absolute;top:-6px;bottom:0;width:2px;margin-left:-1px;background:var(--ink)}
 .dots .lnl{position:absolute;top:-24px;font-size:12px;white-space:nowrap;transform:translateX(-50%);font-variant-numeric:tabular-nums}
 .dots .rl{position:absolute;font-size:11px;color:var(--mute);white-space:nowrap;transform:translateX(-50%)}
@@ -318,14 +318,14 @@ summary::-webkit-details-marker{display:none}summary{list-style:none}
       <div class="lv"><b id="lineV">–</b><span class="mute small">drying power needed for “hang it outside”</span></div>
       <p class="small" id="lineHow" style="margin:0"></p>
       <div class="dots" id="dots" role="img" aria-label="Logged days along the drying power scale, with your line"></div>
-      <div class="legend"><span><i class="dot" style="background:var(--out)"></i>Came in dry</span><span><i class="dot" style="border-color:var(--in)"></i>Came in damp</span><span><i class="dot" style="border-style:dashed;opacity:.6"></i>Starting reference</span></div>
+      <div class="legend"><span><i class="dot" style="background:var(--out)"></i>Came in dry</span><span><i class="dot" style="border-color:var(--in)"></i>Came in damp</span><span><i class="tk" style="background:none;border-left:2px dashed var(--mute)"></i>Published guide</span></div>
       <details>
         <summary>How it works</summary>
         <p>Wet clothes dry when the air around them can still take water. The page works out how many grams of water a cubic metre of air could still hold before it is saturated (the moisture room). At 5°C and 82% that is about 1.2 g/m³; at 7°C and 93% it is about 0.5 g/m³.</p>
         <p>Wind multiplies drying because it keeps replacing the damp air next to the fabric (the Penman wind factor, 1 + 0.54 × wind at 2 m in m/s). On a sheltered balcony the wind is counted at about a third. Sun adds a modest boost. Rain, or a chance of 50% or more, breaks the dry stretch.</p>
         <p>The day and night plan puts the washing on the balcony for the best dry stretch of three or more daylight hours, and inside for every other hour, including overnight. After dark the air near the ground cools towards its dew point, so outdoor drying stalls and the washing can pick up damp.</p>
         <p>The dehumidifier figure is worked out for you. A home compressor dehumidifier can hold a 20°C room at about 40%, and manages about 1.5 points less for every degree colder, up to 65% in a cold room. It never goes above the humidity you entered.</p>
-        <p>Your line is set from your logged days: it sits where it separates the most dry days from damp ones. Until you have logged both kinds, it uses your 3 December (dried) and 4 December (too damp) days, with wind taken as 15 km/h.</p>
+        <p>Your line starts from published guidance: washing dries well when humidity is under about 70%. The page turns that into a drying power using 10°C and a 15 km/h breeze counted the way it is on your balcony. Each logged day then moves the line towards the point that best separates your dry days from your damp ones. Your days count for more the longer they run, and fully once they cover two years, so every season is in them before the line is all yours.</p>
       </details>
     </div>
   </div>
@@ -367,22 +367,30 @@ const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMo
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const avg=(a,k)=>a.reduce((s,o)=>s+o[k],0)/a.length;
 const LIM={inT:[0,35],inRH:[10,100],mT:[-15,35],mRH:[10,100],mW:[0,120]};
-const REF=[{d:'3 Dec',ok:true,p:pow(5,82,15,0),ref:true},{d:'4 Dec',ok:false,p:pow(7,93,15,0),ref:true}];
+// Starting line from published guidance: washing dries well when humidity is under about 70%.
+// Taken at 10°C with a 15 km/h breeze counted as on the balcony, no sun.
+const GUIDE={t:10,rh:70,w:15},BASE=Math.round(pow(GUIDE.t,GUIDE.rh,GUIDE.w,0)*10)/10;
+const FULL_DAYS=730; // logs carry full weight once they cover two years, so every season is in them
 
-function autoLine(){
-  const L=S.log.map(x=>({p:+x.p,ok:!!x.ok})).filter(x=>isFinite(x.p));
-  const hasDry=L.some(x=>x.ok),hasDamp=L.some(x=>!x.ok);
-  const pts=L.concat(hasDry?[]:[REF[0]],hasDamp?[]:[REF[1]]).sort((a,b)=>a.p-b.p);
-  let best=null;
+function fitLine(L){
+  const pts=L.slice().sort((a,b)=>a.p-b.p);let best=null;
   for(let i=0;i<pts.length-1;i++){
     const lo=pts[i].p,hi=pts[i+1].p;if(hi<=lo)continue;const t=(lo+hi)/2;
     const err=pts.filter(x=>x.ok&&x.p<t).length+pts.filter(x=>!x.ok&&x.p>=t).length;
     if(!best||err<best.err||(err===best.err&&hi-lo>best.gap))best={t,err,gap:hi-lo};
   }
-  THR=clamp(best?Math.round(best.t*10)/10:1.4,0.4,6);
-  const n=L.length,nd=L.filter(x=>x.ok).length;
-  if(!n)lineInfo='Set from your 3 Dec (dried) and 4 Dec (too damp) days. It updates itself each time you log a day.';
-  else lineInfo='Learned from '+n+' logged day'+(n>1?'s':'')+' ('+nd+' dry, '+(n-nd)+' damp)'+(!hasDry||!hasDamp?', plus the '+(!hasDry?'3 Dec':'4 Dec')+' reference until you log a '+(!hasDry?'dry':'damp')+' day':'')+'.'+(best&&best.err?' '+best.err+' day'+(best.err>1?'s sit':' sits')+' on the wrong side, so keep logging.':'');
+  return best;
+}
+function autoLine(){
+  const L=S.log.map(x=>({d:x.d,p:+x.p,ok:!!x.ok})).filter(x=>isFinite(x.p));
+  const n=L.length,nd=L.filter(x=>x.ok).length,both=nd>0&&nd<n;
+  const ds=L.map(x=>Date.parse(x.d)).filter(isFinite),span=ds.length?(Math.max(...ds)-Math.min(...ds))/864e5+1:0;
+  const fit=both?fitLine(L):null,wt=fit?Math.min(1,span/FULL_DAYS):0;
+  THR=clamp(Math.round(((1-wt)*BASE+wt*(fit?fit.t:BASE))*10)/10,0.4,6);
+  const guide='Published guidance says washing dries well when humidity is under about 70%. On your balcony at 10°C with a 15 km/h breeze, that is a drying power of '+f1(BASE)+'.';
+  if(!n)lineInfo=guide+' Your logged days take over gradually, fully once they cover two years.';
+  else if(!both)lineInfo=guide+' You have logged '+n+' '+(nd?'dry':'damp')+' day'+(n>1?'s':'')+'. Your days start to count once you have logged both a dry and a damp one.';
+  else lineInfo='Published guidance ('+f1(BASE)+') blended with your '+n+' logged days ('+nd+' dry, '+(n-nd)+' damp), which on their own point to '+f1(fit.t)+'. They cover '+Math.round(span)+' day'+(Math.round(span)===1?'':'s')+', so they count for '+Math.round(wt*100)+'% so far and reach 100% at two years.';
 }
 
 async function getJSON(u){const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),9000);try{const r=await fetch(u,{signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(tm)}}
@@ -603,12 +611,11 @@ function logView(){
 }
 
 function dots(){
-  const L=S.log.map(x=>({d:x.d,p:+x.p,ok:!!x.ok})).filter(x=>isFinite(x.p));
-  const hasDry=L.some(x=>x.ok),hasDamp=L.some(x=>!x.ok);
-  const pts=L.concat(hasDry?[]:[REF[0]],hasDamp?[]:[REF[1]]);
-  const mx=Math.max(THR*2,...pts.map(x=>x.p))*1.08,x=p=>(p/mx*100).toFixed(1)+'%';
-  $('dots').innerHTML='<div class="ax"></div><div class="ln" style="left:'+x(THR)+'"></div><div class="lnl" style="left:'+x(THR)+'">line '+f1(THR)+'</div>'
-    +pts.map(o=>'<div class="d '+(o.ok?'dry':'damp')+(o.ref?' ref':'')+'" style="left:'+x(o.p)+'" title="'+esc(o.d)+': '+f1(o.p)+'"></div>'+(o.ref?'<div class="rl" style="left:'+x(o.p)+';top:'+(o.ok?'calc(50% - 40px)':'calc(50% + 26px)')+'">'+o.d+'</div>':'')).join('')
+  const pts=S.log.map(x=>({d:x.d,p:+x.p,ok:!!x.ok})).filter(x=>isFinite(x.p));
+  const mx=Math.max(THR*1.6,BASE*1.2,...pts.map(x=>x.p))*1.08,x=p=>(p/mx*100).toFixed(1)+'%';
+  const g=Math.abs(BASE-THR)>=0.05?'<div class="ln gd" style="left:'+x(BASE)+'"></div><div class="rl" style="left:'+x(BASE)+';top:calc(50% + 24px);transform:translateX(6px)">guide '+f1(BASE)+'</div>':'';
+  $('dots').innerHTML='<div class="ax"></div>'+g+'<div class="ln" style="left:'+x(THR)+'"></div><div class="lnl" style="left:'+x(THR)+'">line '+f1(THR)+'</div>'
+    +pts.map(o=>'<div class="d '+(o.ok?'dry':'damp')+'" style="left:'+x(o.p)+'" title="'+esc(o.d)+': '+f1(o.p)+'"></div>').join('')
     +'<div class="e" style="left:0">0</div><div class="e" style="right:0">'+f1(mx)+'</div>';
 }
 
